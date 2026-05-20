@@ -1,28 +1,8 @@
-# Virtual environment
 venv/
-.venv/
-env/
-ENV/
-
-# Python cache
 __pycache__/
 *.pyc
-*.pyo
-
-# Model & data files (generated locally)
-models/
+models/*.pkl
 data/
-*.pkl
-*.joblib
-
-# Environment variables
 .env
-.env.local
-
-# IDE
-.vscode/
-.idea/
-
-# Logs & temp files
 *.log
-*.tmp
+.DS_Store
