@@ -35,17 +35,17 @@
         </nav>
 
         <main class="main-dashboard">
-            <!-- Left Column: Controls & Results -->
+            <!-- Left Column -->
             <div class="left-column">
                 <div class="card select-card">
-                    <h3>📍 Country</h3>
+                    <h3>Country</h3>
                     <div class="custom-dropdown">
                         <div class="dropdown-header" id="dropdownHeader">
                             <span class="selected-country-text">Select a country</span>
                             <svg class="dropdown-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
                         </div>
                         <div class="dropdown-list" id="dropdownList">
-                            <input type="text" id="countrySearchInput" placeholder="Search country..." class="dropdown-search">
+                            <input type="text" id="countrySearchInput" placeholder="Search country" class="dropdown-search">
                             <div id="countryOptions" class="country-options"></div>
                         </div>
                     </div>
@@ -72,7 +72,14 @@
                 </div>
 
                 <div class="card">
-                    <h3>📊 Model Insights</h3>
+                    <h3>Model Performance</h3>
+                    <div id="metricsDisplay" class="metrics-grid">
+                        <div class="metric-item">Loading metrics...</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Model Insights</h3>
                     <canvas id="importanceChart" height="180"></canvas>
                 </div>
 
@@ -81,17 +88,17 @@
                 </div>
             </div>
 
-            <!-- Right Column: Map + History -->
+            <!-- Right Column -->
             <div class="right-column">
                 <div class="card">
-                    <h3>🗺️ Global Risk Map</h3>
+                    <h3>Global Risk Map</h3>
                     <div id="map" class="map-container"></div>
                     <p class="map-legend">🟢 Low &nbsp; 🟠 Medium &nbsp; 🔴 High</p>
                 </div>
 
                 <div class="card">
                     <div class="history-header">
-                        <h3>📈 Historical Trend</h3>
+                        <h3>Historical Trend</h3>
                         <div class="year-range">
                             <input type="range" id="yearSlider" min="2000" max="2022" step="1" value="2022">
                             <span id="sliderValue">2022</span>

@@ -1,51 +1,34 @@
 import requests
 import pandas as pd
 import time
-import numpy as np
+import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from config import Config
 
+def ensure_cache_dir():
+    os.makedirs(Config.CACHE_DIR, exist_ok=True)
+
 def fetch_all_countries():
-    """Fetch list of all countries from World Bank API – simplified version."""
-    url = f"{Config.WORLD_BANK_API_BASE}/country?format=json&per_page=300"
-    try:
-        response = requests.get(url, timeout=30)
-        if response.status_code == 200:
-            data = response.json()
-            if len(data) >= 2:
-                countries = []
-                for country in data[1]:
-                    code = country.get('id', '')
-                    if len(code) == 2:
-                        countries.append({
-                            'code': code,
-                            'name': country.get('name', code),
-                            'region': country.get('region', {}).get('value', 'Unknown'),
-                            'income_level': country.get('incomeLevel', {}).get('value', 'Unknown')
-                        })
-                print(f"✅ Fetched {len(countries)} countries from World Bank")
-                return countries
-    except Exception as e:
-        print(f"⚠️ Could not fetch country list: {e}")
-    
-    # Fallback list
-    fallback = [
-        {'code': 'KE', 'name': 'Kenya', 'region': 'Sub-Saharan Africa', 'income_level': 'Lower middle income'},
-        {'code': 'UG', 'name': 'Uganda', 'region': 'Sub-Saharan Africa', 'income_level': 'Low income'},
-        {'code': 'ET', 'name': 'Ethiopia', 'region': 'Sub-Saharan Africa', 'income_level': 'Low income'},
-        {'code': 'NG', 'name': 'Nigeria', 'region': 'Sub-Saharan Africa', 'income_level': 'Lower middle income'},
-        {'code': 'IN', 'name': 'India', 'region': 'South Asia', 'income_level': 'Lower middle income'},
-        {'code': 'BD', 'name': 'Bangladesh', 'region': 'South Asia', 'income_level': 'Lower middle income'},
-        {'code': 'US', 'name': 'United States', 'region': 'North America', 'income_level': 'High income'},
+    """Return a fixed list of countries (fallback)."""
+    return [
+        {'code': 'KE', 'name': 'Kenya', 'region': 'Africa', 'income_level': 'Lower middle income'},
+        {'code': 'UG', 'name': 'Uganda', 'region': 'Africa', 'income_level': 'Low income'},
+        {'code': 'ET', 'name': 'Ethiopia', 'region': 'Africa', 'income_level': 'Low income'},
+        {'code': 'NG', 'name': 'Nigeria', 'region': 'Africa', 'income_level': 'Lower middle income'},
+        {'code': 'IN', 'name': 'India', 'region': 'Asia', 'income_level': 'Lower middle income'},
+        {'code': 'BD', 'name': 'Bangladesh', 'region': 'Asia', 'income_level': 'Lower middle income'},
+        {'code': 'US', 'name': 'United States', 'region': 'Americas', 'income_level': 'High income'},
         {'code': 'GB', 'name': 'United Kingdom', 'region': 'Europe', 'income_level': 'High income'},
-        {'code': 'CN', 'name': 'China', 'region': 'East Asia', 'income_level': 'Upper middle income'},
-        {'code': 'BR', 'name': 'Brazil', 'region': 'Latin America', 'income_level': 'Upper middle income'},
+        {'code': 'CN', 'name': 'China', 'region': 'Asia', 'income_level': 'Upper middle income'},
+        {'code': 'BR', 'name': 'Brazil', 'region': 'Americas', 'income_level': 'Upper middle income'},
+        {'code': 'FR', 'name': 'France', 'region': 'Europe', 'income_level': 'High income'},
+        {'code': 'DE', 'name': 'Germany', 'region': 'Europe', 'income_level': 'High income'},
+        {'code': 'JP', 'name': 'Japan', 'region': 'Asia', 'income_level': 'High income'},
+        {'code': 'ZA', 'name': 'South Africa', 'region': 'Africa', 'income_level': 'Upper middle income'},
+        {'code': 'EG', 'name': 'Egypt', 'region': 'Africa', 'income_level': 'Lower middle income'},
     ]
-    print(f"⚠️ Using fallback list of {len(fallback)} demo countries")
-    return fallback
 
 def fetch_single_indicator(country_code, indicator, start_year, end_year):
-    """Fetch one indicator for one country – used in parallel. Returns list of dicts with 'country', 'year', 'value'."""
     url = f"{Config.WORLD_BANK_API_BASE}/country/{country_code}/indicator/{indicator}?format=json&per_page=100"
     results = []
     for attempt in range(Config.MAX_RETRIES):
@@ -66,77 +49,19 @@ def fetch_single_indicator(country_code, indicator, start_year, end_year):
                     break
             else:
                 if attempt == Config.MAX_RETRIES-1:
-                    print(f"✗ Failed {country_code} for {indicator}")
+                    print(f"Failed {country_code} for {indicator}")
         except Exception as e:
             if attempt == Config.MAX_RETRIES-1:
-                print(f"✗ Error {country_code}: {e}")
+                print(f"Error {country_code}: {e}")
         time.sleep(0.5)
     return results
 
-def fetch_world_bank_data(indicator_code=None, countries=None, start_year=None, end_year=None):
-    """Fetch malnutrition indicator for all countries."""
-    if indicator_code is None:
-        indicator_code = Config.MALNUTRITION_INDICATOR
-    if start_year is None:
-        start_year = Config.START_YEAR
-    if end_year is None:
-        end_year = Config.END_YEAR
+def fetch_indicator_cached(indicator, cache_path, countries, start_year, end_year):
+    if os.path.exists(cache_path):
+        print(f"Loading cached data for {indicator} from {cache_path}")
+        return pd.read_csv(cache_path)
     
-    if countries is None:
-        all_countries = fetch_all_countries()
-        countries = [c['code'] for c in all_countries]
-    elif countries and isinstance(countries[0], dict):
-        countries = [c['code'] for c in countries]
-    
-    if not countries:
-        countries = Config.DEFAULT_COUNTRIES
-    
-    print(f"🌍 Fetching {indicator_code} for {len(countries)} countries...")
-    all_data = []
-    for i in range(0, len(countries), Config.BATCH_SIZE):
-        batch = countries[i:i+Config.BATCH_SIZE]
-        with ThreadPoolExecutor(max_workers=Config.MAX_WORKERS) as executor:
-            futures = {executor.submit(fetch_single_indicator, code, indicator_code, start_year, end_year): code for code in batch}
-            for future in as_completed(futures):
-                all_data.extend(future.result())
-        print(f"   Progress: {min(i+Config.BATCH_SIZE, len(countries))}/{len(countries)}")
-        time.sleep(Config.REQUEST_DELAY)
-    
-    if not all_data:
-        print("⚠️ No real malnutrition data – generating synthetic")
-        return generate_synthetic_malnutrition(countries, start_year, end_year)
-    
-    df = pd.DataFrame(all_data)
-    print(f"✅ Retrieved {len(df)} real records for {df['country'].nunique()} countries")
-    return df
-
-def generate_synthetic_malnutrition(countries, start_year, end_year):
-    np.random.seed(42)
-    data = []
-    for code in countries:
-        base = 15 + (sum(ord(ch) for ch in code) % 25)
-        for year in range(start_year, end_year+1):
-            trend = (year-2000)*0.1
-            noise = np.random.normal(0, 1.5)
-            value = max(5, min(45, base + trend + noise))
-            data.append({'country': code, 'year': year, 'value': round(value,1)})
-    print(f"✅ Generated synthetic malnutrition data for {len(countries)} countries")
-    return pd.DataFrame(data)
-
-def fetch_gdp_data(countries=None, start_year=None, end_year=None):
-    """Fetch GDP per capita and rename column to 'gdp'."""
-    if start_year is None:
-        start_year = Config.START_YEAR
-    if end_year is None:
-        end_year = Config.END_YEAR
-    if countries is None:
-        all_countries = fetch_all_countries()
-        countries = [c['code'] for c in all_countries]
-    if not countries:
-        countries = Config.DEFAULT_COUNTRIES
-    
-    indicator = "NY.GDP.PCAP.CD"
-    print(f"💰 Fetching GDP for {len(countries)} countries...")
+    print(f"Fetching {indicator} for {len(countries)} countries...")
     all_data = []
     for i in range(0, len(countries), Config.BATCH_SIZE):
         batch = countries[i:i+Config.BATCH_SIZE]
@@ -144,26 +69,26 @@ def fetch_gdp_data(countries=None, start_year=None, end_year=None):
             futures = {executor.submit(fetch_single_indicator, code, indicator, start_year, end_year): code for code in batch}
             for future in as_completed(futures):
                 all_data.extend(future.result())
+        print(f"Progress: {min(i+Config.BATCH_SIZE, len(countries))}/{len(countries)}")
         time.sleep(Config.REQUEST_DELAY)
     
     if not all_data:
-        print("⚠️ No real GDP – generating synthetic GDP")
-        return generate_synthetic_gdp(countries, start_year, end_year)
+        raise ValueError(f"No real data fetched for {indicator}. Check API or network.")
     
     df = pd.DataFrame(all_data)
-    # Rename 'value' column to 'gdp' for clarity
-    df = df.rename(columns={'value': 'gdp'})
-    print(f"✅ Retrieved {len(df)} real GDP records")
+    ensure_cache_dir()
+    df.to_csv(cache_path, index=False)
+    print(f"Saved {len(df)} records to {cache_path}")
     return df
 
-def generate_synthetic_gdp(countries, start_year, end_year):
-    np.random.seed(43)
-    data = []
-    for c in countries:
-        base = 1500 + (sum(ord(ch) for ch in c) % 3000)
-        for year in range(start_year, end_year+1):
-            growth = (year-2000)*50
-            noise = np.random.normal(0, 200)
-            val = max(300, base + growth + noise)
-            data.append({'country': c, 'year': year, 'gdp': round(val,0)})
-    return pd.DataFrame(data)
+def fetch_world_bank_data():
+    countries_info = fetch_all_countries()
+    country_codes = [c['code'] for c in countries_info]
+    return fetch_indicator_cached(Config.MALNUTRITION_INDICATOR, Config.MALNUTRITION_CACHE, country_codes, Config.START_YEAR, Config.END_YEAR)
+
+def fetch_gdp_data():
+    countries_info = fetch_all_countries()
+    country_codes = [c['code'] for c in countries_info]
+    df = fetch_indicator_cached(Config.GDP_INDICATOR, Config.GDP_CACHE, country_codes, Config.START_YEAR, Config.END_YEAR)
+    df = df.rename(columns={'value': 'gdp'})
+    return df

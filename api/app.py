@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify, render_template
 from src.predictor import predict_crisis
-from src.model_trainer import load_model
+from src.model_trainer import load_model, load_metrics
 import pandas as pd
 
 app = Flask(__name__, static_folder='../static', template_folder='../templates')
@@ -41,6 +41,13 @@ def feature_importance():
     importances = model.feature_importances_.tolist()
     names = ['Malnutrition lag1', 'Malnutrition lag2', 'GDP lag1', 'GDP lag2', 'Malnutrition roll3', 'GDP roll3']
     return jsonify({'names': names[:len(importances)], 'values': importances})
+
+@app.route('/api/metrics')
+def model_metrics():
+    metrics = load_metrics()
+    if metrics is None:
+        return jsonify({'error': 'Metrics not available'}), 404
+    return jsonify(metrics)
 
 @app.route('/api/explain/<country>')
 def explain_prediction(country):

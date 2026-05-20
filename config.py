@@ -11,13 +11,17 @@ class Config:
     FLASK_PORT = int(os.getenv("FLASK_PORT", 5000))
     
     MALNUTRITION_INDICATOR = "SN.ITK.DEFC.ZS"
-    # Global settings: fetch all countries dynamically
-    DEFAULT_COUNTRIES = ["KE", "UG", "ET", "NG", "IN", "BD", "US", "GB", "CN", "BR"]  # fallback
+    GDP_INDICATOR = "NY.GDP.PCAP.CD"
     START_YEAR = 2000
     END_YEAR = 2022
     
-    # Performance
-    REQUEST_DELAY = 0.25      # seconds between batches
+    REQUEST_DELAY = 0.25
     MAX_RETRIES = 3
     BATCH_SIZE = 10
     MAX_WORKERS = 5
+    
+    # Cache file paths
+    CACHE_DIR = "data_cache"
+    MALNUTRITION_CACHE = os.path.join(CACHE_DIR, "malnutrition.csv")
+    GDP_CACHE = os.path.join(CACHE_DIR, "gdp.csv")
+    COUNTRIES_CACHE = os.path.join(CACHE_DIR, "countries.json")

@@ -8,7 +8,6 @@ def predict_crisis(country_code, model, processed_df, n_lags=None):
     if len(country_data) < n_lags+1:
         return None, None, "Insufficient data"
     
-    # Extract latest features (same order as training: mal_lag_1, mal_lag_2, gdp_lag_1, gdp_lag_2, mal_rolling_3, gdp_rolling_3)
     last_mal_vals = country_data['value'].values[-n_lags:]
     last_gdp_vals = country_data['gdp'].values[-n_lags:]
     mal_rolling = np.mean(country_data['value'].values[-3:])
