@@ -3,44 +3,110 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DataBridge Global | Malnutrition Crisis Predictor</title>
+    <title>DataBridge Global | AI Crisis Monitor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="/static/style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script type="importmap">
+        { "imports": { "three": "https://unpkg.com/three@0.128.0/build/three.module.js" } }
+    </script>
 </head>
 <body>
-    <div class="glass-container">
-        <header>
-            <h1>🌍 DataBridge Global</h1>
-            <p>AI-powered malnutrition crisis early warning system</p>
-        </header>
+    <div id="globe-container"></div>
 
-        <div class="dashboard">
-            <div class="control-card">
-                <label>Select Country</label>
-                <select id="countrySelect">
-                    <option value="">Loading countries...</option>
-                </select>
-                <button id="predictBtn" class="glow-btn">Predict Crisis Risk</button>
-                <div id="result" class="result-card hidden">
-                    <h3>Prediction for <span id="countryName"></span></h3>
-                    <div class="risk-indicator">
-                        <span id="riskBadge" class="badge"></span>
-                        <span id="confidence"></span>
+    <div class="app-container">
+        <nav class="top-nav">
+            <div class="logo">
+                <span class="logo-icon">🌍</span>
+                <span class="logo-text">DataBridge<span class="logo-highlight">Global</span></span>
+            </div>
+            <div class="theme-switch-wrapper">
+                <span class="theme-icon">🌙</span>
+                <label class="theme-switch">
+                    <input type="checkbox" id="themeToggle">
+                    <span class="slider round"></span>
+                </label>
+                <span class="theme-icon">☀️</span>
+            </div>
+        </nav>
+
+        <main class="main-dashboard">
+            <!-- Left Column: Controls & Results -->
+            <div class="left-column">
+                <div class="card select-card">
+                    <h3>📍 Country</h3>
+                    <div class="custom-dropdown">
+                        <div class="dropdown-header" id="dropdownHeader">
+                            <span class="selected-country-text">Select a country</span>
+                            <svg class="dropdown-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </div>
+                        <div class="dropdown-list" id="dropdownList">
+                            <input type="text" id="countrySearchInput" placeholder="Search country..." class="dropdown-search">
+                            <div id="countryOptions" class="country-options"></div>
+                        </div>
                     </div>
-                    <p id="crisisText"></p>
+                    <button id="predictBtn" class="btn-primary">Predict Risk →</button>
+                </div>
+
+                <div id="resultCard" class="card result-card hidden">
+                    <div class="result-header">
+                        <h3>Risk Assessment</h3>
+                        <span id="countryNameBadge" class="country-badge"></span>
+                    </div>
+                    <div class="risk-indicator">
+                        <span id="riskBadge" class="risk-badge"></span>
+                        <div class="confidence-box">
+                            <span class="confidence-label">Confidence</span>
+                            <span id="confidenceText" class="confidence-value">0%</span>
+                        </div>
+                    </div>
+                    <div class="meter-bar">
+                        <div id="confidenceFill" class="meter-fill"></div>
+                    </div>
+                    <p id="crisisMessage" class="crisis-message"></p>
+                    <button id="exportBtn" class="btn-secondary">Export Report (PDF)</button>
+                </div>
+
+                <div class="card">
+                    <h3>📊 Model Insights</h3>
+                    <canvas id="importanceChart" height="180"></canvas>
+                </div>
+
+                <div id="explanationPanel" class="info-card">
+                    <p class="info-placeholder">Select a country and click "Predict Risk" to see detailed explanation.</p>
                 </div>
             </div>
 
-            <div class="chart-card">
-                <canvas id="trendChart" width="400" height="250"></canvas>
-                <p class="chart-note">Historical malnutrition trend (%)</p>
+            <!-- Right Column: Map + History -->
+            <div class="right-column">
+                <div class="card">
+                    <h3>🗺️ Global Risk Map</h3>
+                    <div id="map" class="map-container"></div>
+                    <p class="map-legend">🟢 Low &nbsp; 🟠 Medium &nbsp; 🔴 High</p>
+                </div>
+
+                <div class="card">
+                    <div class="history-header">
+                        <h3>📈 Historical Trend</h3>
+                        <div class="year-range">
+                            <input type="range" id="yearSlider" min="2000" max="2022" step="1" value="2022">
+                            <span id="sliderValue">2022</span>
+                        </div>
+                    </div>
+                    <canvas id="trendChart" height="200"></canvas>
+                </div>
             </div>
-        </div>
+        </main>
 
         <footer>
-            <p>Powered by World Bank open data & Random Forest ML | SDG 2: Zero Hunger</p>
+            <p>Data: World Bank (Malnutrition + GDP per capita) • Model: Random Forest • 3D Globe: Three.js</p>
         </footer>
     </div>
+
     <script src="/static/chart.js"></script>
 </body>
 </html>

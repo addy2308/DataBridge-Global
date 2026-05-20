@@ -11,6 +11,13 @@ class Config:
     FLASK_PORT = int(os.getenv("FLASK_PORT", 5000))
     
     MALNUTRITION_INDICATOR = "SN.ITK.DEFC.ZS"
-    DEFAULT_COUNTRIES = ["KE", "UG", "ET", "NG", "IN", "BD"]
+    # Global settings: fetch all countries dynamically
+    DEFAULT_COUNTRIES = ["KE", "UG", "ET", "NG", "IN", "BD", "US", "GB", "CN", "BR"]  # fallback
     START_YEAR = 2000
     END_YEAR = 2022
+    
+    # Performance
+    REQUEST_DELAY = 0.25      # seconds between batches
+    MAX_RETRIES = 3
+    BATCH_SIZE = 10
+    MAX_WORKERS = 5

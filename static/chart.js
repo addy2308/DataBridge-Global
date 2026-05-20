@@ -1,86 +1,209 @@
-let chartInstance = null;
+let chartInstance = null, importanceChart = null, map = null, currentCountry = null, countriesData = [];
+
+function initMap() {
+    if (!map) {
+        map = L.map('map').setView([20, 0], 2);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(map);
+    }
+}
 
 async function loadCountries() {
-    const res = await fetch('/api/countries');
-    const countries = await res.json();
-    const select = document.getElementById('countrySelect');
-    select.innerHTML = '<option value="">-- Select Country --</option>';
+    try {
+        const res = await fetch('/api/countries');
+        if (!res.ok) throw new Error();
+        countriesData = await res.json();
+        if (!countriesData.length) return;
+        countriesData.sort((a,b) => a.name.localeCompare(b.name));
+        renderCountryOptions(countriesData);
+        const searchInput = document.getElementById('countrySearchInput');
+        if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase();
+                const filtered = countriesData.filter(c => c.name.toLowerCase().includes(term) || c.code.toLowerCase().includes(term));
+                renderCountryOptions(filtered);
+            });
+        }
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+function renderCountryOptions(countries) {
+    const container = document.getElementById('countryOptions');
+    if (!container) return;
+    container.innerHTML = '';
     countries.forEach(c => {
-        const option = document.createElement('option');
-        option.value = c.code;
-        option.textContent = `${c.name} (${c.code})`;
-        select.appendChild(option);
+        const div = document.createElement('div');
+        div.className = 'country-option';
+        div.textContent = `${c.name} (${c.code})`;
+        div.onclick = () => {
+            currentCountry = c.code;
+            document.querySelector('.selected-country-text').textContent = c.name;
+            document.getElementById('dropdownList').classList.remove('open');
+        };
+        container.appendChild(div);
     });
 }
 
-async function loadHistory(countryCode) {
+function setupDropdown() {
+    const header = document.getElementById('dropdownHeader');
+    const list = document.getElementById('dropdownList');
+    if (!header) return;
+    header.onclick = (e) => {
+        e.stopPropagation();
+        const isOpen = list.classList.contains('open');
+        list.classList.toggle('open');
+        if (!isOpen) {
+            // Auto-reposition if off-screen
+            const rect = list.getBoundingClientRect();
+            if (rect.bottom > window.innerHeight) {
+                list.style.top = 'auto';
+                list.style.bottom = '100%';
+                list.style.marginTop = '0';
+                list.style.marginBottom = '0.5rem';
+            } else {
+                list.style.top = '100%';
+                list.style.bottom = 'auto';
+                list.style.marginTop = '0.5rem';
+                list.style.marginBottom = '0';
+            }
+        }
+    };
+    document.addEventListener('click', () => {
+        list.classList.remove('open');
+        list.style.top = '';
+        list.style.bottom = '';
+    });
+}
+
+async function loadHistory(countryCode, endYear = null) {
     const res = await fetch(`/api/history/${countryCode}`);
     if (!res.ok) return;
     const data = await res.json();
+    let years = data.years, values = data.values;
+    const slider = document.getElementById('yearSlider');
+    let maxYear = Math.max(...years);
+    slider.max = maxYear;
+    let filterYear = endYear || slider.value;
+    let filteredYears = years.filter(y => y <= filterYear);
+    let filteredValues = values.slice(0, filteredYears.length);
+    document.getElementById('sliderValue').innerText = filterYear;
+
     if (chartInstance) chartInstance.destroy();
     const ctx = document.getElementById('trendChart').getContext('2d');
     chartInstance = new Chart(ctx, {
         type: 'line',
         data: {
-            labels: data.years,
+            labels: filteredYears,
             datasets: [{
                 label: 'Malnutrition (%)',
-                data: data.values,
-                borderColor: '#00c6fb',
-                backgroundColor: 'rgba(0,198,251,0.1)',
+                data: filteredValues,
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59,130,246,0.1)',
                 tension: 0.3,
-                fill: true,
-                pointBackgroundColor: '#005bea',
-                pointBorderColor: '#fff',
-                pointRadius: 4
+                fill: true
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: true,
-            plugins: {
-                legend: { labels: { color: '#fff' } }
-            },
+            plugins: { legend: { labels: { color: '#ccc' } } },
             scales: {
-                y: { grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#fff' } },
-                x: { grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#fff' } }
+                y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#ccc' } },
+                x: { ticks: { color: '#ccc' } }
             }
         }
     });
 }
 
-async function predict() {
-    const select = document.getElementById('countrySelect');
-    const countryCode = select.value;
-    if (!countryCode) return;
-
-    const resultDiv = document.getElementById('result');
-    const riskBadge = document.getElementById('riskBadge');
-    const confidenceSpan = document.getElementById('confidence');
-    const crisisText = document.getElementById('crisisText');
-    const countryNameSpan = document.getElementById('countryName');
-
-    resultDiv.classList.remove('hidden');
-    riskBadge.textContent = 'Loading...';
-    confidenceSpan.textContent = '';
-
-    const res = await fetch(`/predict?country=${countryCode}`);
+async function loadFeatureImportance() {
+    const res = await fetch('/api/feature_importance');
+    if (!res.ok) return;
     const data = await res.json();
-    if (data.error) {
-        crisisText.textContent = `Error: ${data.error}`;
-        return;
-    }
-
-    const risk = data.risk_level;
-    riskBadge.textContent = risk;
-    riskBadge.setAttribute('data-risk', risk);
-    confidenceSpan.textContent = `Confidence: ${(data.confidence*100).toFixed(1)}%`;
-    crisisText.innerHTML = data.crisis_risk_next_year ? 
-        `⚠️ CRISIS LIKELY next year! Immediate action recommended.` : 
-        `✅ Low risk of crisis next year. Continue monitoring.`;
-    countryNameSpan.textContent = countryCode;
-    await loadHistory(countryCode);
+    if (importanceChart) importanceChart.destroy();
+    const ctx = document.getElementById('importanceChart').getContext('2d');
+    importanceChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: data.names,
+            datasets: [{ label: 'Importance', data: data.values, backgroundColor: '#3b82f6', borderRadius: 6 }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { color: '#ccc' } }, y: { ticks: { color: '#ccc' } } }
+        }
+    });
 }
 
-document.getElementById('predictBtn').addEventListener('click', predict);
+async function explainPrediction(countryCode) {
+    const res = await fetch(`/api/explain/${countryCode}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    let html = `<ul style="margin:0; padding-left:1.2rem;">`;
+    if (data.features) {
+        data.features.forEach(f => {
+            html += `<li><strong>${f.feature}</strong>: ${f.value} (${f.impact})</li>`;
+        });
+    }
+    html += `</ul><p style="margin-top:0.5rem;">${data.summary || ''}</p>`;
+    document.getElementById('explanationPanel').innerHTML = html;
+}
+
+async function predict() {
+    if (!currentCountry) { alert('Select a country first'); return; }
+    const res = await fetch(`/predict?country=${currentCountry}`);
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+
+    document.getElementById('resultCard').classList.remove('hidden');
+    document.getElementById('countryNameBadge').innerText = currentCountry;
+    const risk = data.risk_level;
+    const badge = document.getElementById('riskBadge');
+    badge.innerText = risk;
+    badge.setAttribute('data-risk', risk);
+    const conf = (data.confidence * 100).toFixed(1);
+    document.getElementById('confidenceText').innerText = `${conf}%`;
+    document.getElementById('confidenceFill').style.width = `${conf}%`;
+    document.getElementById('crisisMessage').innerHTML = data.crisis_risk_next_year ? 
+        'CRISIS LIKELY next year – immediate action recommended' : 
+        'Low risk of crisis next year – continue monitoring';
+    await loadHistory(currentCountry);
+    await explainPrediction(currentCountry);
+}
+
+async function exportReport() {
+    const element = document.querySelector('.main-dashboard');
+    html2canvas(element, { scale: 2 }).then(canvas => {
+        const img = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('landscape');
+        pdf.addImage(img, 'PNG', 10, 10, 280, 150);
+        pdf.save(`databridge_${currentCountry}.pdf`);
+    });
+}
+
+document.getElementById('themeToggle').addEventListener('change', (e) => {
+    document.body.classList.toggle('dark', e.target.checked);
+});
+document.getElementById('predictBtn').onclick = predict;
+document.getElementById('exportBtn').onclick = exportReport;
+document.getElementById('yearSlider').oninput = (e) => {
+    if (currentCountry) loadHistory(currentCountry, parseInt(e.target.value));
+};
+
+initMap();
+setupDropdown();
 loadCountries();
+loadFeatureImportance();
+
+// Initialize 3D Globe
+(async () => {
+    await new Promise(r => setTimeout(r, 200));
+    const module = await import('/static/globe.js');
+    if (module && module.initGlobe) module.initGlobe();
+})();

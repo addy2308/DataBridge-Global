@@ -1,4 +1,6 @@
-import joblib, os, numpy as np
+import joblib
+import os
+import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.metrics import accuracy_score
@@ -9,8 +11,11 @@ MODEL_PATH = os.path.join(MODEL_DIR, "crisis_model.pkl")
 
 def ensure_dir(path):
     if os.path.exists(path):
-        if os.path.isfile(path): os.remove(path); os.makedirs(path, exist_ok=True)
-    else: os.makedirs(path, exist_ok=True)
+        if os.path.isfile(path):
+            os.remove(path)
+            os.makedirs(path, exist_ok=True)
+    else:
+        os.makedirs(path, exist_ok=True)
 
 def train_model(X, y, save_model=True):
     tscv = TimeSeriesSplit(n_splits=3)
@@ -21,9 +26,11 @@ def train_model(X, y, save_model=True):
         model = RandomForestClassifier(n_estimators=100, random_state=42)
         model.fit(X_train, y_train)
         acc_scores.append(accuracy_score(y_test, model.predict(X_test)))
+    
     final_model = RandomForestClassifier(n_estimators=100, random_state=42)
     final_model.fit(X, y)
     print(f"Model trained. Avg accuracy: {np.mean(acc_scores):.2f}")
+    
     if save_model:
         ensure_dir(MODEL_DIR)
         joblib.dump(final_model, MODEL_PATH)
@@ -31,5 +38,6 @@ def train_model(X, y, save_model=True):
     return final_model
 
 def load_model():
-    if os.path.exists(MODEL_PATH): return joblib.load(MODEL_PATH)
+    if os.path.exists(MODEL_PATH):
+        return joblib.load(MODEL_PATH)
     return None
