@@ -22,11 +22,9 @@ def index():
 
 @app.route('/api/countries')
 def get_countries():
-    # Always return a list – use real data if available, else fallback
     if countries_info and len(countries_info) > 0:
         result = [{'code': c['code'], 'name': c['name']} for c in countries_info]
     else:
-        # Hardcoded fallback for deployment (covers all major regions)
         result = [
             {'code': 'KE', 'name': 'Kenya'}, {'code': 'UG', 'name': 'Uganda'},
             {'code': 'ET', 'name': 'Ethiopia'}, {'code': 'NG', 'name': 'Nigeria'},
