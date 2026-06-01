@@ -4,6 +4,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+import json
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_DIR = os.path.join(BASE_DIR, "models")
@@ -50,7 +51,6 @@ def train_model(X, y, save_model=True):
     if save_model:
         ensure_dir(MODEL_DIR)
         joblib.dump(final_model, MODEL_PATH)
-        import json
         with open(METRICS_PATH, 'w') as f:
             json.dump(metrics, f, indent=2)
         print(f"Model saved to {MODEL_PATH}")
@@ -64,7 +64,10 @@ def load_model():
 
 def load_metrics():
     if os.path.exists(METRICS_PATH):
-        import json
         with open(METRICS_PATH, 'r') as f:
             return json.load(f)
     return None
+
+def save_model(model):
+    ensure_dir(MODEL_DIR)
+    joblib.dump(model, MODEL_PATH)
