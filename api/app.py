@@ -22,9 +22,26 @@ def index():
 
 @app.route('/api/countries')
 def get_countries():
-    if countries_info is None:
-        return jsonify([])
-    result = [{'code': c['code'], 'name': c['name']} for c in countries_info]
+    # Always return a list – use real data if available, else fallback
+    if countries_info and len(countries_info) > 0:
+        result = [{'code': c['code'], 'name': c['name']} for c in countries_info]
+    else:
+        # Hardcoded fallback for deployment (covers all major regions)
+        result = [
+            {'code': 'KE', 'name': 'Kenya'}, {'code': 'UG', 'name': 'Uganda'},
+            {'code': 'ET', 'name': 'Ethiopia'}, {'code': 'NG', 'name': 'Nigeria'},
+            {'code': 'IN', 'name': 'India'}, {'code': 'BD', 'name': 'Bangladesh'},
+            {'code': 'US', 'name': 'United States'}, {'code': 'GB', 'name': 'United Kingdom'},
+            {'code': 'CN', 'name': 'China'}, {'code': 'BR', 'name': 'Brazil'},
+            {'code': 'ZA', 'name': 'South Africa'}, {'code': 'EG', 'name': 'Egypt'},
+            {'code': 'PK', 'name': 'Pakistan'}, {'code': 'ID', 'name': 'Indonesia'},
+            {'code': 'MX', 'name': 'Mexico'}, {'code': 'JP', 'name': 'Japan'},
+            {'code': 'DE', 'name': 'Germany'}, {'code': 'FR', 'name': 'France'},
+            {'code': 'IT', 'name': 'Italy'}, {'code': 'ES', 'name': 'Spain'},
+            {'code': 'CA', 'name': 'Canada'}, {'code': 'AU', 'name': 'Australia'},
+            {'code': 'RU', 'name': 'Russia'}, {'code': 'KR', 'name': 'South Korea'},
+            {'code': 'SA', 'name': 'Saudi Arabia'}, {'code': 'TR', 'name': 'Turkiye'},
+        ]
     return jsonify(result)
 
 @app.route('/api/history/<country>')
@@ -55,7 +72,7 @@ def explain_prediction(country):
         return jsonify({'error': 'Model not ready'}), 503
     country_data = processed_df[processed_df['country'] == country.upper()]
     if len(country_data) == 0:
-        return jsonify({'error': 'No data'}), 404
+        return jsonify({'error': 'No data for country'}), 404
     last = country_data.iloc[-1]
     feature_names = ['mal_lag_1', 'mal_lag_2', 'gdp_lag_1', 'gdp_lag_2', 'mal_rolling_3', 'gdp_rolling_3']
     readable = ['Mal Lag 1', 'Mal Lag 2', 'GDP Lag 1', 'GDP Lag 2', 'Mal Rolling 3', 'GDP Rolling 3']
